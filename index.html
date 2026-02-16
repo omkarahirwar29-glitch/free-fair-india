@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gama Free Fire India - Pro Edition</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<!-- Firebase SDKs - Correct versions -->
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+
+<style>
+/* CSS Reset & Basic Setup */
+*{ margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }
+html,body{ width:100%; height:100%; overflow:hidden; background:#000; }
+
+/* 1. SPLASH SCREEN */
+#splash{
+  position:fixed; inset:0;
+  background:#000 url("https://image2url.com/r2/default/images/1769446393938-37ca0f1a-a338-4faf-b8f6-7c2b7e13331e.png") no-repeat center;
+  background-size:contain; z-index:100;
+}
+
+/* 2. LOADING SCREEN */
+#loading-screen{
+  display:none; position:fixed; inset:0;
+  background: url("https://image2url.com/r2/default/images/1769446584017-1fd97d93-8d75-4b18-a476-3f28ae6f5eb1.png") no-repeat center;
+  background-size:cover; z-index:90;
+}
+
+/* Loading Bar Position & Glow Effect */
+.loader-container{ 
+  position:absolute; bottom: 25%; left:15%; right:15%;
+  text-align: center;
+}
+
+.bar-border{ 
+  height:10px; background:rgba(0,0,0,0.5); border-radius:10px; 
+  overflow:hidden; border: 1px solid #ffcc00;
+  box-shadow: 0 0 10px rgba(255, 204, 0, 0.3);
+}
+
+.bar-fill{ 
+  width:0%; height:100%; 
+  background: linear-gradient(90deg, #ff4500, #ffcc00, #ff4500); 
+  background-size: 200% 100%;
+  animation: barGradient 2s linear infinite;
+  box-shadow: 0 0 20px #ff8c00; 
+}
+
+@keyframes barGradient {
+  0% { background-position: 100% 0%; }
+  100% { background-position: -100% 0%; }
+}
+
+.status-text{ 
+  margin-top:12px; color:#fff; font-size:14px; font-weight:bold;
+  text-shadow: 0 0 8px #000; letter-spacing: 2px;
+  animation: blink 1.5s infinite;
+}
+
+@keyframes blink { 0%, 100% {opacity: 1;} 50% {opacity: 0.5;} }
+
+/* 3. LOGIN SCREEN */
+#login-screen{
+  display:none; position:fixed; inset:0;
+  background: url("https://image2url.com/r2/default/images/1769447572887-9bbf35c4-e727-41bb-bc81-6c092796220c.png") no-repeat center;
+  background-size:cover; z-index:80;
+  flex-direction:column; align-items:center; justify-content:flex-end;
+  padding-bottom: 70px;
+}
+
+.login-options { display: flex; flex-direction: column; align-items: center; gap: 15px; }
+.side-btns { display: flex; gap: 15px; }
+
+/* Button Effects */
+.btn {
+  border: none; border-radius: 8px; font-weight: bold; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  font-size: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+}
+
+.fb-btn { background: #1877F2; color: white; width: 310px; height: 52px; }
+.google-btn { background: #fff; color: #444; width: 147px; height: 48px; }
+.guest-btn { background: rgba(0,0,0,0.8); color: #fff; width: 147px; height: 48px; border: 1px solid #555; }
+
+.btn:hover { transform: scale(1.08); filter: brightness(1.2); box-shadow: 0 0 20px rgba(255,255,255,0.2); }
+
+/* Shake effect for 50% pause */
+.shake { animation: shakeBar 0.5s infinite; }
+@keyframes shakeBar {
+  0% { transform: translate(1px, 1px); }
+  25% { transform: translate(-1px, -2px); }
+  50% { transform: translate(-3px, 0px); }
+  100% { transform: translate(1px, -1px); }
+}
+
+/* Toast Notification */
+.toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.9);
+  color: white;
+  padding: 12px 24px;
+  border-radius: 8px;
+  border-left: 4px solid #ffcc00;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+  z-index: 200;
+  display: none;
+  animation: slideUp 0.3s ease;
+  font-size: 14px;
+  min-width: 250px;
+  text-align: center;
+}
+
+@keyframes slideUp {
+  from { transform: translate(-50%, 100%); opacity: 0; }
+  to { transform: translate(-50%, 0); opacity: 1; }
+}
+
+/* Database Status Indicator */
+.db-status {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  color: #fff;
+  font-size: 12px;
+  background: rgba(0,0,0,0.5);
+  padding: 5px 10px;
+  border-radius: 20px;
+  z-index: 150;
+  border: 1px solid #ffcc00;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.db-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff4444;
+  display: inline-block;
+}
+
+.db-status-dot.connected {
+  background: #4CAF50;
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0.7); }
+  70% { box-shadow: 0 0 0 10px rgba(76, 175, 80, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(76, 175, 80, 0); }
+}
+</style>
+</head>
+
+<body>
+
+<div id="splash"></div>
+<div id="toast" class="toast"></div>
+
+<!-- Database Status Indicator -->
+<div class="db-status" id="dbStatus">
+  <span class="db-status-dot" id="dbStatusDot"></span>
+  <span id="dbStatusText">Connecting...</span>
+</div>
+
+<div id="loading-screen">
+  <div class="loader-container" id="barBox">
+    <div class="bar-border"><div id="fill" class="bar-fill"></div></div>
+    <div id="status" class="status-text">PREPARING... 0%</div>
+  </div>
+</div>
+
+<div id="login-screen">
+  <div class="login-options">
+    <button class="btn fb-btn" id="fbLoginBtn"><i class="fab fa-facebook"></i> LOGIN WITH FACEBOOK</button>
+    <div class="side-btns">
+      <button class="btn google-btn" id="googleLoginBtn"><i class="fab fa-google" style="color:#DB4437"></i> GOOGLE</button>
+      <button class="btn guest-btn" id="guestLoginBtn"><i class="fas fa-user-secret"></i> GUEST</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Your Firebase configuration
+const firebaseConfig = {
+  apiKey: "AIzaSyBtYFjOBAuDQkcrwKRKP4FzbSb5N5pudYk",
+  authDomain: "v-tok-d78ad.firebaseapp.com",
+  databaseURL: "https://v-tok-d78ad-default-rtdb.firebaseio.com", // Important: Add database URL
+  projectId: "v-tok-d78ad",
+  storageBucket: "v-tok-d78ad.firebasestorage.app",
+  messagingSenderId: "448669303511",
+  appId: "1:448669303511:web:7af9fec0b6e0f981eaa692",
+  measurementId: "G-ZJ2L4E58T1"
+};
+
+// Initialize Firebase with error handling
+let database;
+let app;
+
+try {
+  app = firebase.initializeApp(firebaseConfig);
+  database = firebase.database();
+  console.log("Firebase initialized successfully");
+} catch (error) {
+  console.error("Firebase initialization error:", error);
+}
+
+const splash = document.getElementById("splash");
+const loading = document.getElementById("loading-screen");
+const login = document.getElementById("login-screen");
+const fill = document.getElementById("fill");
+const status = document.getElementById("status");
+const barBox = document.getElementById("barBox");
+const toast = document.getElementById("toast");
+const dbStatusDot = document.getElementById("dbStatusDot");
+const dbStatusText = document.getElementById("dbStatusText");
+
+// Database reference
+let dbRef;
+let connectedRef;
+
+if (database) {
+  dbRef = database.ref('game-data');
+  connectedRef = database.ref('.info/connected');
+}
+
+// Update database status
+function updateDBStatus(connected) {
+  if (connected) {
+    dbStatusDot.className = 'db-status-dot connected';
+    dbStatusText.textContent = 'Database Connected';
+  } else {
+    dbStatusDot.className = 'db-status-dot';
+    dbStatusText.textContent = 'Database Disconnected';
+  }
+}
+
+// Monitor connection status
+if (connectedRef) {
+  connectedRef.on('value', (snap) => {
+    updateDBStatus(snap.val());
+  });
+} else {
+  updateDBStatus(false);
+}
+
+// Toast function
+function showToast(message, isSuccess = true, duration = 3000) {
+  toast.style.display = 'block';
+  toast.textContent = message;
+  toast.style.borderLeftColor = isSuccess ? '#4CAF50' : '#ff4444';
+  
+  setTimeout(() => {
+    toast.style.display = 'none';
+  }, duration);
+}
+
+// 1. Splash screen
+setTimeout(() => {
+  splash.style.opacity = "0";
+  setTimeout(() => { 
+    splash.style.display = "none"; 
+    loading.style.display = "block";
+    startLoading();
+  }, 500);
+}, 3000);
+
+function startLoading() {
+  let p = 0;
+  let t = setInterval(() => {
+    if (p < 50) {
+      p++;
+      update(p);
+    } 
+    else if (p === 50) {
+      clearInterval(t);
+      status.innerText = "UPDATING SYSTEM... 50%";
+      barBox.classList.add("shake");
+      
+      // Fetch data from Firebase at 50%
+      if (database) {
+        fetchGameData();
+      } else {
+        showToast("⚠️ Firebase not available", false);
+        setTimeout(() => {
+          barBox.classList.remove("shake");
+          p = 51;
+          resume();
+        }, 3000);
+      }
+      
+      setTimeout(() => {
+        barBox.classList.remove("shake");
+        p = 51;
+        resume();
+      }, 3000);
+    }
+  }, 100);
+
+  function resume() {
+    let t2 = setInterval(() => {
+      if (p < 100) {
+        p++;
+        update(p);
+      } else {
+        clearInterval(t2);
+        setTimeout(() => {
+          loading.style.display = "none";
+          login.style.display = "flex";
+          showToast("🎮 Game ready! Please login", true);
+        }, 500);
+      }
+    }, 100);
+  }
+
+  function update(val) {
+    fill.style.width = val + "%";
+    status.innerText = "LOADING BATTLEGROUND... " + val + "%";
+  }
+}
+
+// Fetch data from Firebase
+function fetchGameData() {
+  if (!database || !dbRef) {
+    showToast("⚠️ Database not initialized", false);
+    return;
+  }
+  
+  dbRef.once('value')
+    .then((snapshot) => {
+      const data = snapshot.val();
+      if (data) {
+        console.log('Game data loaded:', data);
+        sessionStorage.setItem('gameData', JSON.stringify(data));
+        showToast('✅ Game data loaded successfully!', true);
+      } else {
+        // If no data exists, initialize with default data
+        initializeDefaultData();
+      }
+    })
+    .catch((error) => {
+      console.error('Error loading data:', error);
+      showToast('⚠️ Using offline mode: ' + error.message, false);
+    });
+}
+
+// Initialize default data in Firebase
+function initializeDefaultData() {
+  if (!database || !dbRef) {
+    showToast("⚠️ Cannot initialize data", false);
+    return;
+  }
+  
+  const defaultData = {
+    gameVersion: "1.0.0",
+    lastUpdated: new Date().toISOString(),
+    players: {
+      online: 1247,
+      total: 1000000
+    },
+    servers: {
+      status: "online",
+      regions: ["asia", "europe", "america"]
+    },
+    events: [
+      {
+        name: "Weekend Battle Pass",
+        active: true,
+        rewards: ["Diamond Royale", "Gold Coin"]
+      }
+    ],
+    welcomeMessage: "Welcome to Gama Free Fire India!"
+  };
+  
+  dbRef.set(defaultData)
+    .then(() => {
+      console.log('Default data initialized');
+      sessionStorage.setItem('gameData', JSON.stringify(defaultData));
+      showToast('✅ New game data created!', true);
+    })
+    .catch((error) => {
+      console.error('Error initializing data:', error);
+      showToast('❌ Failed to create data: ' + error.message, false);
+    });
+}
+
+// Login handlers with Firebase
+document.getElementById('fbLoginBtn').addEventListener('click', function() {
+  showToast('🔐 Connecting to Facebook...', true);
+  
+  if (!database) {
+    showToast('❌ Database not available', false);
+    return;
+  }
+  
+  const loginId = 'fb_' + Date.now();
+  const loginsRef = database.ref('login_attempts');
+  
+  loginsRef.child(loginId).set({
+    type: 'facebook',
+    timestamp: new Date().toISOString(),
+    device: navigator.userAgent,
+    platform: navigator.platform,
+    language: navigator.language,
+    status: 'attempted'
+  }).then(() => {
+    showToast('✅ Facebook login recorded!', true);
+    
+    setTimeout(() => {
+      showToast('🎮 Welcome to Gama Free Fire!', true);
+    }, 1000);
+  }).catch((error) => {
+    console.error('Login error:', error);
+    showToast('❌ Login failed: ' + error.message, false);
+  });
+});
+
+document.getElementById('googleLoginBtn').addEventListener('click', function() {
+  showToast('🔐 Connecting to Google...', true);
+  
+  if (!database) {
+    showToast('❌ Database not available', false);
+    return;
+  }
+  
+  const loginId = 'google_' + Date.now();
+  const loginsRef = database.ref('login_attempts');
+  
+  loginsRef.child(loginId).set({
+    type: 'google',
+    timestamp: new Date().toISOString(),
+    device: navigator.userAgent,
+    platform: navigator.platform,
+    language: navigator.language,
+    status: 'attempted'
+  }).then(() => {
+    showToast('✅ Google login recorded!', true);
+    
+    setTimeout(() => {
+      showToast('🎮 Welcome to Gama Free Fire!', true);
+    }, 1000);
+  }).catch((error) => {
+    console.error('Login error:', error);
+    showToast('❌ Login failed: ' + error.message, false);
+  });
+});
+
+document.getElementById('guestLoginBtn').addEventListener('click', function() {
+  showToast('👤 Guest login in progress...', true);
+  
+  if (!database) {
+    showToast('❌ Database not available', false);
+    return;
+  }
+  
+  const guestId = 'guest_' + Math.random().toString(36).substr(2, 9);
+  const loginId = 'guest_' + Date.now();
+  const guestsRef = database.ref('guest_logins');
+  
+  guestsRef.child(guestId).set({
+    type: 'guest',
+    timestamp: new Date().toISOString(),
+    device: navigator.userAgent,
+    platform: navigator.platform,
+    sessionId: loginId,
+    status: 'active'
+  }).then(() => {
+    showToast('✅ Guest login successful!', true);
+    
+    // Store guest ID for session
+    sessionStorage.setItem('guestId', guestId);
+    
+    setTimeout(() => {
+      showToast('🎮 Welcome Guest!', true);
+    }, 1000);
+  }).catch((error) => {
+    console.error('Guest login error:', error);
+    showToast('❌ Guest login failed: ' + error.message, false);
+  });
+});
+
+// Monitor online players in real-time (if database exists)
+if (database) {
+  const playersRef = database.ref('players/online');
+  playersRef.on('value', (snapshot) => {
+    const onlineCount = snapshot.val();
+    console.log(`Online players: ${onlineCount}`);
+    
+    // Show random updates
+    if (onlineCount && Math.random() < 0.1) {
+      showToast(`👥 ${onlineCount} players online`, true, 2000);
+    }
+  }, (error) => {
+    console.log("Player count monitoring error:", error);
+  });
+
+  // Check server status
+  const serversRef = database.ref('servers/status');
+  serversRef.on('value', (snapshot) => {
+    const serverStatus = snapshot.val();
+    console.log(`Server status: ${serverStatus}`);
+    
+    if (serverStatus === 'maintenance') {
+      showToast('⚠️ Servers under maintenance', false);
+    } else if (serverStatus === 'online') {
+      // Optional: Show server is online
+    }
+  });
+
+  // Get game version
+  const versionRef = database.ref('gameVersion');
+  versionRef.on('value', (snapshot) => {
+    const version = snapshot.val();
+    if (version) {
+      console.log(`Game version: ${version}`);
+      sessionStorage.setItem('gameVersion', version);
+    }
+  });
+}
+</script>
+
+</body>
+</html>
